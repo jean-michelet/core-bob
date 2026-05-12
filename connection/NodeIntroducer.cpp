@@ -68,6 +68,12 @@ std::vector<std::string> GetPeerFromDNS(const int nLite, const int nBob, const s
 
 bool DownloadStateFiles(uint16_t epoch)
 {
+    if (gIsTestnet) {
+        Logger::get()->warn("Testnet mode: skipping state file download from qubic.global. "
+                            "Place spectrum.{} and universe.{} in Bob's working directory.",
+                            epoch, epoch);
+        return false;
+    }
     std::string url = "https://dl.qubic.global/ep" + std::to_string(epoch) + ".zip";
     std::string zipFile = "ep" + std::to_string(epoch) + ".zip";
 

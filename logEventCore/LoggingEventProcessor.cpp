@@ -580,6 +580,20 @@ verifyNodeStateDigest:
             if (gStopFlag.load(std::memory_order_relaxed)) return;
         }
         if (gStopFlag.load()) break;
+
+        if (gIsTestnet)
+        {
+            Logger::get()->trace("Testnet mode: skipping quorum digest verification for tick {}->{}",
+                                 processFromTick, processToTick);
+            if (processToTick - lastVerifiedTick >= SAVE_PERIOD)
+            {
+                saveState(lastVerifiedTick, processToTick);
+            }
+            broadcastVerifiedLogs();
+            gCurrentVerifyLoggingTick = processToTick + 1;
+            continue;
+        }
+
         m256i spectrumDigest, universeDigest;
         std::vector<TickVote> votes;
         int voteCount = 0;
