@@ -33,29 +33,66 @@
 
 services:
   qubic-bob:
-    image: qubiccore/bob:latest
+    # Build from local source. Image is cached after the first build; run
+    # `docker compose build` to rebuild when source changes.
+    image: qubiccore/bob:testnet
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
     container_name: qubic-bob
     restart: unless-stopped
     ports:
       - "21842:21842"
       - "40420:40420"
     environment:
-      - NODE_SEED=your_55_character_lowercase_seed_here_aaaaaaaaaaaa
-      # - LOG_LEVEL=info
-      # - P2P_NODES=1:1.2.3.4:21841,2:5.6.7.8:21841
-      # - RUN_SERVER=true
-      # - IS_TESTNET=false
+      - NODE_SEED=tqsecisabzvfwkfxgytsjbsbdhdptfqpznsnrewztynarqqxmsrafsj
+      # 172.28.0.1 = qubic-echo-net gateway (host). Passcode matches logReaderPasscodes in private_settings.h.
+      - P2P_NODES=BM:172.28.0.1:31841:0-0-0-0
+      - IS_TESTNET=true
+      - LOG_LEVEL=debug
+      - TICK_STORAGE_MODE=lastNTick
+      - TX_STORAGE_MODE=lastNTick
+      - RUN_SERVER=false
+      # Disable check-in with qubic.global — we are a private testnet.
+      - ALLOW_CHECK_IN_QUBIC_GLOBAL=false
     volumes:
       # - ./bob.json:/app/bob.json:ro # custom config file (env vars still override it)
       # - ./redis.conf:/etc/redis/redis.conf:ro # custom Redis config
       - qubic-bob-redis:/data/redis
       - qubic-bob-kvrocks:/data/kvrocks
-      - qubic-bob-data:/data/bob
+      # Bind-mounted so genesis files (spectrum.<epoch>, universe.<epoch>) can be
+      # pre-seeded by local-testnet.sh before Bob starts. Bob also writes its own
+      # checkpoint files here. Path is set by local-testnet.sh via BOB_DATA env var.
+      - ${BOB_DATA:-${HOME}/qubic-testnet/bob-data}:/data/bob
+    networks:
+      qubic-echo-net:
+        # Fixed IP so qubic-echo can claim 172.28.0.2 without conflict.
+        ipv4_address: 172.28.0.3
+
+  # Fake P2P peer: reflects Core Lite's tick-vote packets back so the node
+  # satisfies the quorum check (451/676 votes) without a real second node.
+  # Static IP 172.28.0.2 must match knownPublicPeers in private_settings.h.
+  qubic-echo:
+    image: python:3.11-slim
+    container_name: qubic-echo
+    restart: unless-stopped
+    command: python3 /echo.py
+    volumes:
+      - ../../../qs-bridge-infrastructure/scripts/echo.py:/echo.py:ro
+    networks:
+      qubic-echo-net:
+        ipv4_address: 172.28.0.2
 
 volumes:
   qubic-bob-redis:
     driver: local
   qubic-bob-kvrocks:
     driver: local
-  qubic-bob-data:
-    driver: local
+
+networks:
+  qubic-echo-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+          gateway: 172.28.0.1

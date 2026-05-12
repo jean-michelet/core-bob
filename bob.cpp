@@ -103,7 +103,7 @@ int runBob(int argc, char *argv[])
     gAllowReceiveLogFromIncomingConnection = cfg.allow_receive_log_from_incoming_connections;
     gMaxActivitiesPerIndexKey = cfg.indexer_max_activities_per_key;
     gPersistOracleTx = cfg.persist_oracle_tx;
-    gIsTestnet = false;
+    gIsTestnet = cfg.is_testnet;
 
     // Defaults for new knobs are already in AppConfig
     unsigned int request_cycle_ms = cfg.request_cycle_ms;
